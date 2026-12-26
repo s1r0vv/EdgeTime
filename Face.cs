@@ -1,0 +1,97 @@
+﻿using System;
+using System.Windows;
+using System.Windows.Media;
+using System.Globalization;
+using System.Collections.Generic;
+namespace EdgeTime {
+sealed class Face:FrameworkElement {
+    public const int W=330;
+    public DateTime Now=DateTime.Now;
+    public List<Contact> People=new List<Contact>();
+    public Song Song;
+    public int H { get{return 136+(Song==null?0:86)+(People.Count==0?0:27+People.Count*26);} }
+    static readonly Typeface main=new Typeface("Bahnschrift, Segoe UI");
+    static readonly Typeface clock=new Typeface("Century Gothic, Segoe UI Light");
+    static readonly Geometry plane=Geometry.Parse("M2 10.1 21 2.8c1.4-.5 2 .3 1.7 1.7l-3.1 16.1c-.2 1.3-1.1 1.5-2.1.8l-7-5.3c-.9-.7-.5-1.3.2-2L18 7.3c.4-.5 0-.8-.5-.5L7.4 13.2c-.8.5-1.4.6-2.5.2L2 12.5c-1.8-.6-1.8-1.7 0-2.4Z");
+    static Brush Shade(byte level,byte alpha=255) {
+        var b=new SolidColorBrush(Color.FromArgb(alpha,level,level,level)); b.Freeze(); return b;
+    }
+    static readonly Brush bg=Shade(13,245),white=Shade(245),gray=Shade(190),sub=Shade(173),dark=Shade(72),divider=Shade(255,36);
+    static readonly Brush personal=new SolidColorBrush(Color.FromRgb(255,98,98));
+    public static string Days(int n) {
+        return Ui.Days(n);
+    }
+    public static int Remaining(DateTime d){return (new DateTime(d.Year,12,31)-d.Date).Days;}
+    public static double Fraction(DateTime d){return d.DayOfYear/(DateTime.IsLeapYear(d.Year)?366.0:365.0);}
+    static string Clean(string s){return (s??"").Replace('\r',' ').Replace('\n',' ').Trim();}
+    void Label(DrawingContext dc,string text,double x,double y,double size,Brush ink,double width,
+        TextAlignment alignment=TextAlignment.Left,bool digit=false, bool fit=false) {
+        var type=digit?clock:main;
+        var f=new FormattedText(Clean(text),Ui.Culture,FlowDirection.LeftToRight,type,size,ink,VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        if(fit && f.Width>width) f.SetFontSize(size*width/f.Width*.995);
+        if(!digit) {
+            f.MaxTextWidth=width; f.MaxLineCount=1; f.Trimming=TextTrimming.CharacterEllipsis;
+            f.TextAlignment=alignment;
+        }
+        dc.DrawText(f,new Point(x,y-f.Height/2));
+    }
+    void Header(DrawingContext dc) {
+        string time=Now.ToString("HHmm",CultureInfo.InvariantCulture);
+        for(int i=0;i<4;i++)Label(dc,time[i].ToString(),16+32*i+(i>=2?17:0),49,62,white,40,TextAlignment.Left,true);
+        dc.DrawEllipse(white,null,new Point(89,47),3,3);
+        dc.DrawEllipse(white,null,new Point(89,68),3,3);
+        Label(dc,Ui.Date(Now),20,100,14,gray,182,TextAlignment.Left,false,true);
+        int active=(int)Math.Round(Fraction(Now)*60);
+        for(int i=0;i<60;i++) {
+            double angle=Math.PI*i/30,dx=Math.Sin(angle),dy=-Math.Cos(angle);
+            bool hour=i%5==0;
+            double a=hour?41.3:44.4,b=hour?50.5:49.7;
+            dc.DrawLine(new Pen(i<active?white:dark,hour?2:1.68),new Point(258+dx*a,68+dy*a),new Point(258+dx*b,68+dy*b));
+        }
+        string days=Days(Remaining(Now));
+        Label(dc,days,219,62,days.Length>=8?16:17,white,78,TextAlignment.Center,false,true);
+        Label(dc,Ui.Text("до конца года","left this year"),219,80,10.8,gray,78,TextAlignment.Center,false,true);
+    }
+    void Player(DrawingContext dc,int y) {
+        var s=Song;
+        dc.DrawRectangle(divider,null,new Rect(20,y,290,1));
+        var art=new Rect(20,y+17,52,52);
+        if(s.Art!=null) {
+            dc.PushClip(new RectangleGeometry(art,7,7));
+            dc.DrawImage(s.Art,art);
+            dc.Pop();
+        } else {
+            dc.DrawRoundedRectangle(Shade(36),null,art,7,7);
+            dc.DrawEllipse(null,new Pen(Shade(110),1),new Point(46,y+43),17,17);
+            dc.DrawEllipse(gray,null,new Point(46,y+43),4,4);
+        }
+        bool timeline=s.Duration>0;
+        int offset=timeline?0:5;
+        Label(dc,s.Title,88,y+28+offset,16,white,timeline?164:222);
+        Label(dc,s.Artist,88,y+47+offset,14,sub,222);
+        if(timeline){
+            int sec=(int)s.Elapsed;
+            Label(dc,(sec/60)+":"+(sec%60).ToString("00"),255,y+28,13,gray,55,TextAlignment.Right);
+            dc.DrawRectangle(dark,null,new Rect(88,y+64,222,2));
+            dc.DrawRectangle(white,null,new Rect(88,y+64,222*Math.Min(1,s.Elapsed/s.Duration),2));
+        }
+    }
+    protected override void OnRender(DrawingContext dc) {
+        dc.DrawRoundedRectangle(bg,null,new Rect(0,0,W,H),26,26);
+        Header(dc);
+        int y=136;
+        if(Song!=null){Player(dc,y);y+=86;}
+        if(People.Count==0)return;
+        dc.DrawRectangle(divider,null,new Rect(20,y,290,1));
+        dc.PushTransform(new TranslateTransform(36,y+3+13*(People[0].IsTotal?1:People.Count)));
+        dc.PushTransform(new ScaleTransform(.8,.8));
+        dc.DrawGeometry(gray,null,plane);
+        dc.Pop();dc.Pop();
+        foreach(var c in People) {
+            Label(dc,c.Name,88,y+26,15,c.IsTotal||!People[0].IsTotal?white:gray,171);
+            Label(dc,c.Count.ToString(Ui.Culture),261,y+26,c.IsTotal?17:15,c.Highlight?personal:white,49,TextAlignment.Right,false,true);
+            y+=26;
+        }
+    }
+}
+}
