@@ -1,20 +1,34 @@
 <h1 align="center">EdgeTime</h1>
 <p align="center">A quiet clock for the corner of your Windows desktop.<br>
 Year progress, Spotify playback and Telegram unread counts.</p>
-<p align="center"><strong>Windows 11 x64</strong> · C# / WPF · v1.3 · <a href="README.ru.md">По-русски</a></p>
+<p align="center"><strong>Windows 11 x64</strong> · C# / WPF · <a href="README.ru.md">По-русски</a></p>
+
+<p align="center">
+  <a href="https://github.com/s1r0vv/EdgeTime/releases/latest/download/EdgeTime.exe"><img src="https://img.shields.io/badge/Download-EdgeTime.exe-ecedea?style=for-the-badge&amp;labelColor=252525" alt="Download EdgeTime.exe for Windows 11 x64"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/s1r0vv/EdgeTime/releases/latest"><img src="https://img.shields.io/github/v/release/s1r0vv/EdgeTime?label=Release&amp;labelColor=303030&amp;color=595959" alt="Release"></a>
+  <a href="https://github.com/s1r0vv/EdgeTime/releases"><img src="https://img.shields.io/github/downloads/s1r0vv/EdgeTime/total?label=Downloads&amp;labelColor=303030&amp;color=595959" alt="Downloads"></a>
+</p>
 
 <p align="center">
   <img src="docs/preview-en.png" width="330" alt="EdgeTime clock with a year dial, playback progress and a red Telegram count"><br>
   <sub>Sample contacts and track. Available in English and Russian.</sub>
 </p>
 
-EdgeTime sits above your windows and fades away when the pointer approaches. Clicks pass through it. It starts on a secondary display when available. Choose a different monitor, toggle the two integrations or enable start at sign-in from the clock icon in the system tray.
+EdgeTime sits above your windows and fades away when the pointer approaches. Clicks pass through it. It starts on a secondary display when available.
+
+## Get started
+
+1. [Download EdgeTime.exe](https://github.com/s1r0vv/EdgeTime/releases/latest/download/EdgeTime.exe) to a folder where you plan to keep it. No installation is required.
+2. Run the file. The published build is unsigned.
+3. Right-click the clock icon in the system tray to choose a monitor, configure Telegram and Spotify, or enable start at sign-in.
 
 ## Language
 
 Right-click the clock icon in the system tray and choose **Язык / Language → English** or **Русский**. The widget switches immediately and remembers your choice. The clock stays in 24-hour format. Contact names and track titles stay as supplied by the apps.
 
-## Build and run
+## Build from source
 
 On Windows 11 x64, open PowerShell in the project folder and run
 

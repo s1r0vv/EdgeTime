@@ -1,20 +1,34 @@
 <h1 align="center">EdgeTime</h1>
 <p align="center">Часы для угла рабочего стола Windows.<br>
 Прогресс года, музыка из Spotify и счётчик Telegram.</p>
-<p align="center"><strong>Windows 11 x64</strong> · C# / WPF · v1.3 · <a href="README.md">English</a></p>
+<p align="center"><strong>Windows 11 x64</strong> · C# / WPF · <a href="README.md">English</a></p>
+
+<p align="center">
+  <a href="https://github.com/s1r0vv/EdgeTime/releases/latest/download/EdgeTime.exe"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-EdgeTime.exe-ecedea?style=for-the-badge&amp;labelColor=252525" alt="Скачать EdgeTime.exe для Windows 11 x64"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/s1r0vv/EdgeTime/releases/latest"><img src="https://img.shields.io/github/v/release/s1r0vv/EdgeTime?label=%D0%92%D0%B5%D1%80%D1%81%D0%B8%D1%8F&amp;labelColor=303030&amp;color=595959" alt="Версия"></a>
+  <a href="https://github.com/s1r0vv/EdgeTime/releases"><img src="https://img.shields.io/github/downloads/s1r0vv/EdgeTime/total?label=%D0%97%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8&amp;labelColor=303030&amp;color=595959" alt="Загрузки"></a>
+</p>
 
 <p align="center">
   <img src="docs/preview.png" width="330" alt="Часы, круговой индикатор года, прогресс трека и красный счётчик Telegram"><br>
   <sub>Имена и трек на иллюстрации вымышлены.</sub>
 </p>
 
-EdgeTime остаётся поверх окон и плавно исчезает при приближении курсора. Клики проходят сквозь виджет. Если подключён второй монитор, часы появятся на нём. Щёлкните правой кнопкой мыши по значку часов в трее, чтобы выбрать экран, отключить модули или включить автозапуск.
+EdgeTime остаётся поверх окон и плавно исчезает при приближении курсора. Клики проходят сквозь виджет. Если подключён второй монитор, часы появятся на нём.
+
+## Первый запуск
+
+1. [Скачайте EdgeTime.exe](https://github.com/s1r0vv/EdgeTime/releases/latest/download/EdgeTime.exe) и сохраните его в папке, где он останется. Установка не требуется.
+2. Запустите файл. У опубликованной сборки нет цифровой подписи.
+3. Щёлкните правой кнопкой мыши по значку часов в трее, чтобы выбрать монитор, настроить Telegram и Spotify или включить автозапуск.
 
 ## Язык
 
 Щёлкните правой кнопкой мыши по значку часов в трее и выберите **Язык / Language → English** или **Русский**. Виджет переключится сразу и запомнит выбор. Время останется в 24-часовом формате. Имена контактов и названия треков отображаются так, как их передают приложения.
 
-## Сборка и запуск
+## Сборка из исходников
 
 Откройте PowerShell в папке проекта на Windows 11 x64 и выполните
 
