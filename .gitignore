@@ -1,0 +1,20 @@
+# Local builds
+*.exe
+*.dll
+*.pdb
+*.zip
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Local state and logs
+preferences.txt
+*.lnk
+*.log
+*.dmp
+.env
+.env.*
+Thumbs.db
+Desktop.ini
