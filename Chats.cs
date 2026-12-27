@@ -81,10 +81,10 @@ sealed class Chats {
                     if(name==null && cells.Count>0) {
                         var parsed=parser.Read(row,cells,diagnostic);
                         if(parsed!=null)found.Add(parsed);
-                        if(found.Count==5 && !diagnostic)return found;
                         if(parser.matching>0)recognized=parser.matching;
+                        if(found.Count==5 && !diagnostic)return found;
                     }
-                    if(name!=null)recognized++;
+                    if(name!=null && unread!=null)recognized++;
                     if(name!=null && unread!=null) {
                         var entry=Parse(type==null?"":type.Current.Name,name.Current.Name,unread.Current.Name);
                         if(entry!=null)found.Add(entry);

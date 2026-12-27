@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -14,7 +14,7 @@ using Forms = System.Windows.Forms;
 using Screen = System.Windows.Forms.Screen;
 [assembly:System.Reflection.AssemblyTitle("EdgeTime")]
 [assembly:System.Reflection.AssemblyDescription("EdgeTime desktop widget")]
-[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.4.3.0")]
 namespace EdgeTime {
 static class Program {
     [STAThread] static int Main(string[] args) {
@@ -43,6 +43,10 @@ sealed class Panel:Window {
     internal readonly Settings config;
     readonly Music music=new Music();
     readonly Chats chats=new Chats();
+    readonly VoiceSession voice=new VoiceSession();
+    readonly System.Diagnostics.Stopwatch uptime=System.Diagnostics.Stopwatch.StartNew();
+    bool readingVoice;
+    int voiceGeneration, musicGeneration, chatGeneration;
     readonly DispatcherTimer cursor=new DispatcherTimer(DispatcherPriority.Background);
     readonly DispatcherTimer second=new DispatcherTimer(DispatcherPriority.Background);
     Forms.NotifyIcon icon;
@@ -73,7 +77,12 @@ sealed class Panel:Window {
             Position();
             SetupTray();
             cursor.Interval=TimeSpan.FromMilliseconds(33);
-            cursor.Tick+=delegate{Hover();}; cursor.Start();
+            cursor.Tick+=delegate{
+                Hover();
+                // Sample the stopwatch on the existing UI pulse, independently
+                // of the two-second Discord scan and its variable latency.
+                if(face.Call!=null && face.AdvanceVoiceClock(uptime.Elapsed))face.InvalidateVisual();
+            }; cursor.Start();
             second.Interval=TimeSpan.FromSeconds(1);
             second.Tick+=delegate{Refresh();}; second.Start(); Refresh();
         };
@@ -126,21 +135,50 @@ sealed class Panel:Window {
     }
     async void ReadSong() {
         if(readingMusic)return; readingMusic=true;
+        int generation=musicGeneration;
         try {
             var song=await Task.Run(()=>music.Read());
-            if(!closing && config.UseMusic && (song!=null || face.Song!=null)){face.Song=song;Paint();}
+            if(!closing && config.UseMusic && generation==musicGeneration && (song!=null || face.Song!=null)){face.Song=song;Paint();}
         } finally {readingMusic=false;}
     }
     async void ReadContacts() {
         if(readingChats)return;readingChats=true;
+        int generation=chatGeneration;
         try {
             bool mode=config.TotalOnly, compact=config.HideNames;
             chats.TotalOnly=mode;
             chats.HideNames=compact;
             var people=await Task.Run(()=>chats.Read());
-            if(!closing && config.UseChats && config.TotalOnly==mode && config.HideNames==compact &&
+            if(!closing && config.UseChats && generation==chatGeneration && config.TotalOnly==mode && config.HideNames==compact &&
                (people.Count>0||face.People.Count>0)) {face.People=people;Paint();}
         } finally {readingChats=false;}
+    }
+    async void ReadVoice(){
+        if(readingVoice||!config.UseDiscord||closing)return;
+        int generation=voiceGeneration;
+        bool names=config.DiscordNames;
+        readingVoice=true;
+        try {
+            VoiceSample sample;
+            try {sample=await Task.Run(()=>DiscordReader.Read(names));}
+            catch(Exception){sample=new VoiceSample(VoiceState.Unavailable);}
+            if(closing || !config.UseDiscord || generation!=voiceGeneration)return;
+            voice.Update(sample,uptime.Elapsed);
+            ShowVoice();
+        } finally {readingVoice=false;}
+    }
+    void ShowVoice(){
+        if(face.Call==null && voice.Current==null)return;
+        face.Call=voice.Current;
+        face.VoiceTime=uptime.Elapsed;
+        Paint();
+    }
+    void CheckVoice(){
+        var sample=voice.Last;
+        MessageBox.Show(sample.Report(uptime.Elapsed,config.DiscordNames)+"\n\n"+Ui.Text(
+            "Время отсчитывается с момента обнаружения звонка. Если имён нет, откройте нужный канал или экран звонка и сверните Discord кнопкой «−».",
+            "The timer starts when EdgeTime detects the call. For missing names, open the active channel or call view and minimize Discord with the minus button."),
+            Ui.Text("EdgeTime · Проверка Discord","EdgeTime · Discord check"));
     }
     void Refresh() {
         var now=DateTime.Now;
@@ -148,6 +186,11 @@ sealed class Panel:Window {
         if(tick%5==0)Position();
         if(config.UseMusic)ReadSong();
         if(config.UseChats && tick%3==0)ReadContacts();
+        if(config.UseDiscord){
+            voice.Expire(uptime.Elapsed);
+            if(face.Call!=voice.Current)ShowVoice();
+            if(tick%2==0)ReadVoice();
+        }
         tick=(tick+1)%60;
     }
     Forms.ToolStripMenuItem Item(string title,Action click) {
@@ -179,11 +222,13 @@ sealed class Panel:Window {
         });
         menu.Items.Add(new Forms.ToolStripSeparator());
         var player=Item("Spotify",delegate{
+            musicGeneration++;
             config.UseMusic=!config.UseMusic;
             if(config.UseMusic) ReadSong(); else {face.Song=null;Paint();}
             config.Save();
         });
         var telegram=Item("Telegram",delegate{
+            chatGeneration++;
             config.UseChats=!config.UseChats;
             if(config.UseChats) ReadContacts(); else {face.People.Clear();Paint();}
             config.Save();
@@ -191,6 +236,7 @@ sealed class Panel:Window {
         var view=new Forms.ToolStripMenuItem();
         menu.Items.Add(view);
         Action<bool,bool> viewMode=(only,compact)=>{
+            chatGeneration++;
             config.TotalOnly=only;
             config.HideNames=compact;
             face.People.Clear();Paint();config.Save();
@@ -200,7 +246,25 @@ sealed class Panel:Window {
         var compactItem=new Forms.ToolStripMenuItem("",null,delegate{viewMode(false,true);});
         var total=new Forms.ToolStripMenuItem("",null,delegate{viewMode(true,false);});
         view.DropDownItems.AddRange(new Forms.ToolStripItem[]{names,compactItem,total});
-        var report=Item("",ChatProbe.Show);
+        var report=Item("",delegate{ChatProbe.Show(config.TotalOnly);});
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        var discord=Item("Discord",delegate{
+            voiceGeneration++;
+            config.UseDiscord=!config.UseDiscord;
+            voice.Clear();
+            ShowVoice();
+            if(config.UseDiscord)ReadVoice();
+            config.Save();
+        });
+        var discordNames=Item("",delegate{
+            voiceGeneration++;
+            config.DiscordNames=!config.DiscordNames;
+            if(voice.Current!=null)voice.Current.ClearNames();
+            ShowVoice();
+            ReadVoice();
+            config.Save();
+        });
+        var discordReport=Item("",CheckVoice);
         menu.Items.Add(new Forms.ToolStripSeparator());
         var exit=Item("",delegate{Dispatcher.BeginInvoke(new Action(()=>Application.Current.Shutdown()));});
         menu.Opening+=delegate {
@@ -213,6 +277,13 @@ sealed class Panel:Window {
             compactItem.Text=Ui.Text("Цветной счётчик без имён","Color count without names");
             total.Text=Ui.Text("Только заголовок, без чтения чатов","Window title only (skip chat list)");
             report.Text=Ui.Text("Проверить Telegram","Check Telegram");
+            discord.Checked=config.UseDiscord;
+            discord.Text="Discord   ·   "+(config.UseDiscord?voice.Last.Status().ToString():Ui.Text("Выключено","Off"));
+            discordReport.Text=Ui.Text("Проверить Discord","Check Discord");
+            discordReport.Enabled=config.UseDiscord;
+            discordNames.Text=Ui.Text("Показывать собеседников","Show participants");
+            discordNames.Enabled=config.UseDiscord;
+            discordNames.Checked=config.DiscordNames;
             exit.Text=Ui.Text("Выход","Exit");
             autostart.Checked=File.Exists(Settings.Shortcut);
             player.Checked=config.UseMusic;
@@ -223,7 +294,11 @@ sealed class Panel:Window {
             report.Enabled=config.UseChats && !config.TotalOnly;
             player.Text="Spotify   ·   "+(config.UseMusic?music.Status.ToString():Ui.Text("Выключено","Off"));
             telegram.Text="Telegram   ·   "+(config.UseChats?chats.Status.ToString():Ui.Text("Выключено","Off"));
-            monitors.DropDownItems.Clear();
+            while(monitors.DropDownItems.Count>0){
+                var previous=monitors.DropDownItems[0];
+                monitors.DropDownItems.RemoveAt(0);
+                previous.Dispose();
+            }
             int i=0;
             foreach(var screen in Screen.AllScreens) {
                 var target=screen;
@@ -234,7 +309,8 @@ sealed class Panel:Window {
             }
         };
         graphic=System.Drawing.Icon.ExtractAssociatedIcon(Settings.Exe)??System.Drawing.SystemIcons.Application;
-        icon=new Forms.NotifyIcon {Icon=graphic,Text="EdgeTime 1.3",ContextMenuStrip=menu,Visible=true};
+        icon=new Forms.NotifyIcon {Icon=graphic,Text="EdgeTime 1.4.3",ContextMenuStrip=menu,Visible=true};
     }
 }
 }
+

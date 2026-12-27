@@ -1,11 +1,12 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows;
 using System.Reflection;
 namespace EdgeTime {
 sealed class Settings {
     public string Screen="";
-    public bool UseMusic=true, UseChats=true, TotalOnly, HideNames;
+    public bool UseMusic=true, UseChats=true, UseDiscord=true, TotalOnly, HideNames;
+    public bool DiscordNames=true;
     public bool English=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName!="ru";
     readonly string dir, path;
     public static readonly string Exe=Assembly.GetExecutingAssembly().Location;
@@ -24,6 +25,8 @@ sealed class Settings {
                 if(l.StartsWith("screen=")) Screen=l.Substring(7);
                 if(l=="music=off") UseMusic=false;
                 if(l=="chats=off") UseChats=false;
+                if(l=="discord=off") UseDiscord=false;
+                if(l=="discordNames=off") DiscordNames=false;
                 if(l=="telegram=total") TotalOnly=true;
                 if(l=="telegram=compact") HideNames=true;
             }
@@ -33,7 +36,9 @@ sealed class Settings {
         try{
             Directory.CreateDirectory(dir);
             File.WriteAllLines(path,new[]{English?"language=en":"language=ru","screen="+Screen,UseMusic?"music=on":"music=off",
-                UseChats?"chats=on":"chats=off",TotalOnly?"telegram=total":HideNames?"telegram=compact":"telegram=personal"});
+                UseChats?"chats=on":"chats=off",UseDiscord?"discord=on":"discord=off",
+                DiscordNames?"discordNames=on":"discordNames=off",
+                TotalOnly?"telegram=total":HideNames?"telegram=compact":"telegram=personal"});
         }catch(Exception e){MessageBox.Show(Ui.Text("Не удалось сохранить настройки.","Could not save settings.")+"\n"+e.Message,"EdgeTime");}
     }
     public static void SetStartup(string link,bool enabled) {
@@ -51,3 +56,4 @@ sealed class Settings {
     }
 }
 }
+

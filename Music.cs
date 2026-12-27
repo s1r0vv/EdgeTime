@@ -53,6 +53,11 @@ sealed class Music {
         }
     }
     DateTime retry;
+    internal static double Position(double duration,double position,double extra,double rate) {
+        if(double.IsNaN(rate) || double.IsInfinity(rate))rate=1;
+        if(extra<0 || extra>duration)extra=0;
+        return Math.Min(duration,Math.Max(0,position+extra*rate));
+    }
     internal static Song ParseCaption(string caption) {
         if (string.IsNullOrWhiteSpace(caption)) return null;
         var fields=caption.Split(new[]{" - "," – "," — "},2,StringSplitOptions.None);
@@ -98,8 +103,7 @@ sealed class Music {
             if(p!=null && p.EndTime>p.StartTime) {
                 song.Duration=(p.EndTime-p.StartTime).TotalSeconds;
                 double extra=(DateTimeOffset.UtcNow-p.LastUpdatedTime).TotalSeconds;
-                if (!playing || extra<0 || extra>song.Duration) extra=0;
-                song.Elapsed=Math.Min(song.Duration,Math.Max(0,(p.Position-p.StartTime).TotalSeconds+extra*(state.PlaybackRate??1)));
+                song.Elapsed=Position(song.Duration,(p.Position-p.StartTime).TotalSeconds,playing?extra:0,state.PlaybackRate??1);
             }
             Status=playing?new Phrase("Играет","Playing"):new Phrase("Пауза","Paused");
             return song;

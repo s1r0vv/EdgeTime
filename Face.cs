@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Globalization;
@@ -9,7 +9,17 @@ sealed class Face:FrameworkElement {
     public DateTime Now=DateTime.Now;
     public List<Contact> People=new List<Contact>();
     public Song Song;
-    public int H { get{return 136+(Song==null?0:86)+(People.Count==0?0:27+People.Count*26);} }
+    public VoiceCall Call;
+    public TimeSpan VoiceTime;
+    internal bool AdvanceVoiceClock(TimeSpan now){
+        if(Call==null || now<=VoiceTime)return false;
+        long displayed=(VoiceTime-Call.Start).Ticks/TimeSpan.TicksPerSecond;
+        long elapsed=(now-Call.Start).Ticks/TimeSpan.TicksPerSecond;
+        if(elapsed<=displayed)return false;
+        VoiceTime=now;
+        return true;
+    }
+    public int H { get{return 136+(Song==null?0:86)+(Call==null?0:52+Call.Rows*26)+(People.Count==0?0:27+People.Count*26);} }
     static readonly Typeface main=new Typeface("Bahnschrift, Segoe UI");
     static readonly Typeface clock=new Typeface("Century Gothic, Segoe UI Light");
     static readonly Geometry plane=Geometry.Parse("M2 10.1 21 2.8c1.4-.5 2 .3 1.7 1.7l-3.1 16.1c-.2 1.3-1.1 1.5-2.1.8l-7-5.3c-.9-.7-.5-1.3.2-2L18 7.3c.4-.5 0-.8-.5-.5L7.4 13.2c-.8.5-1.4.6-2.5.2L2 12.5c-1.8-.6-1.8-1.7 0-2.4Z");
@@ -76,11 +86,25 @@ sealed class Face:FrameworkElement {
             dc.DrawRectangle(white,null,new Rect(88,y+64,222*Math.Min(1,s.Elapsed/s.Duration),2));
         }
     }
+    static readonly Geometry phone=Geometry.Parse("M3 3 Q4 2 6 2 L9 8 L6.5 10.5 Q9 15 13.5 17.5 L16 15 L22 18 Q22 22 18 22 C10 22 2 14 2 6 Q2 4 3 3 Z");
+    void VoicePanel(DrawingContext dc,int y) {
+        dc.DrawRectangle(divider,null,new Rect(20,y,290,1));
+        dc.PushTransform(new TranslateTransform(35,y+14));
+        dc.PushTransform(new ScaleTransform(.77,.77));
+        dc.DrawGeometry(null,new Pen(gray,1.8){LineJoin=PenLineJoin.Round},phone);
+        dc.Pop();dc.Pop();
+        int extra=Call.Others.Count-5;
+        Label(dc,"Discord"+(extra>0?"  +"+extra:""),88,y+24,15,white,120);
+        Label(dc,Call.Elapsed(VoiceTime),208,y+24,15,white,102,TextAlignment.Right);
+        for(int i=0;i<Call.Rows;i++)
+            Label(dc,Call.Others[i],88,y+52+26*i,14,gray,222);
+    }
     protected override void OnRender(DrawingContext dc) {
         dc.DrawRoundedRectangle(bg,null,new Rect(0,0,W,H),26,26);
         Header(dc);
         int y=136;
         if(Song!=null){Player(dc,y);y+=86;}
+        if(Call!=null){VoicePanel(dc,y);y+=52+Call.Rows*26;}
         if(People.Count==0)return;
         dc.DrawRectangle(divider,null,new Rect(20,y,290,1));
         dc.PushTransform(new TranslateTransform(36,y+3+13*(People[0].IsTotal?1:People.Count)));
@@ -95,3 +119,4 @@ sealed class Face:FrameworkElement {
     }
 }
 }
+

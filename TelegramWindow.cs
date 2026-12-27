@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -25,29 +25,32 @@ internal sealed class TelegramWindow {
         int fg;
         GetWindowThreadProcessId(GetForegroundWindow(),out fg);
         var best=new TelegramWindow();
-        foreach(var process in Process.GetProcessesByName("Telegram"))using(process) {
-            var pid=process.Id;
-            if(best.Pid==0)best.Pid=pid;
-            if(pid==fg)best.Foreground=true;
-            var main=process.MainWindowHandle;
-            int score=0;
-            EnumWindows(delegate(IntPtr h,IntPtr data) {
-                int owner; GetWindowThreadProcessId(h,out owner);
-                if(owner!=pid)return true;
-                var text=new StringBuilder(512);
-                GetWindowText(h,text,text.Capacity);
-                string title=text.ToString();
-                bool known=Regex.IsMatch(title,@"^Telegram(?: Desktop)?(?:\s*\(\d+\))?$",RegexOptions.IgnoreCase);
-                if(h!=main && !known)return true;
-                int value=(h==main?2:0)+(known?4:0)+(IsWindowVisible(h)?1:0);
-                if(value<=score)return true;
-                score=value;
-                best.Window=h;best.Pid=pid;best.Total=Counter(title);
-                best.Hidden=!IsWindowVisible(h);best.Minimized=IsIconic(h);
-                return true;
-            },IntPtr.Zero);
-            if(best.Window!=IntPtr.Zero)break;
-        }
+        var processes=Process.GetProcessesByName("Telegram");
+        try {
+            foreach(var process in processes) {
+                var pid=process.Id;
+                if(best.Pid==0)best.Pid=pid;
+                if(pid==fg)best.Foreground=true;
+                var main=process.MainWindowHandle;
+                int score=0;
+                EnumWindows(delegate(IntPtr h,IntPtr data) {
+                    int owner; GetWindowThreadProcessId(h,out owner);
+                    if(owner!=pid)return true;
+                    var text=new StringBuilder(512);
+                    GetWindowText(h,text,text.Capacity);
+                    string title=text.ToString();
+                    bool known=Regex.IsMatch(title,@"^Telegram(?: Desktop)?(?:\s*\(\d+\))?$",RegexOptions.IgnoreCase);
+                    if(h!=main && !known)return true;
+                    int value=(h==main?2:0)+(known?4:0)+(IsWindowVisible(h)?1:0);
+                    if(value<=score)return true;
+                    score=value;
+                    best.Window=h;best.Pid=pid;best.Total=Counter(title);
+                    best.Hidden=!IsWindowVisible(h);best.Minimized=IsIconic(h);
+                    return true;
+                },IntPtr.Zero);
+                if(best.Window!=IntPtr.Zero)break;
+            }
+        } finally {foreach(var process in processes)process.Dispose();}
         return best;
     }
 }

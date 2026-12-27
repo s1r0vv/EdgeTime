@@ -7,7 +7,10 @@ using System.Windows.Controls;
 
 namespace EdgeTime {
 internal static class ChatProbe {
-    internal static Phrase Report(){
+    internal static Phrase Report(bool titleOnly){
+        if(titleOnly)return new Phrase(
+            "В режиме «Только заголовок» проверка списка чатов отключена.",
+            "The chat list check is disabled in window title only mode.");
         var timer=Stopwatch.StartNew();
         try {
             var tg=TelegramWindow.Find();
@@ -21,9 +24,12 @@ internal static class ChatProbe {
                     "Telegram в трее. Для имён сверните открытое окно кнопкой «−».",
                     "Telegram is in the system tray. To see names, open Telegram and minimize it with the minus button.");
             }
+            if(tg.Foreground)return new Phrase("Сверните Telegram для проверки.","Minimize Telegram to run the check.");
+            var root=AutomationElement.FromHandle(tg.Window);
+            if(root.Current.ProcessId!=tg.Pid)return new Phrase("Окно изменилось.","Window changed.");
             var q=new ChatRows();
             int recognized;
-            var data=Chats.Scan(AutomationElement.FromHandle(tg.Window),out recognized,q,true);
+            var data=Chats.Scan(root,out recognized,q,true);
             long ms=timer.ElapsedMilliseconds;
             return new Phrase(
                 (tg.Minimized?"Свёрнуто":"Открыто")+(tg.Total>0?" · Общий счётчик есть":" · Общий счётчик пуст")+" · Проверка за "+ms+" мс\n"+
@@ -39,7 +45,7 @@ internal static class ChatProbe {
             return new Phrase("Ошибка проверки: "+code,"Check failed: "+code);
         }
     }
-    internal static void Show(){
+    internal static void Show(bool titleOnly){
         var output=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(18),FontSize=14};
         var win=new Window{ShowActivated=false,Content=output,Width=570,Height=290,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,ResizeMode=ResizeMode.NoResize};
@@ -52,7 +58,7 @@ internal static class ChatProbe {
         Ui.Changed+=refresh;
         win.Closed+=delegate{Ui.Changed-=refresh;};
         win.Loaded+=async delegate{
-            result=await Task.Run(()=>Report());
+            result=await Task.Run(()=>Report(titleOnly));
             if(win.IsVisible)refresh();
         };
         win.Show();

@@ -1,6 +1,6 @@
 <h1 align="center">EdgeTime</h1>
 <p align="center">A quiet clock for the corner of your Windows desktop.<br>
-Year progress, Spotify playback and Telegram unread counts.</p>
+Year progress, Spotify playback, Discord call duration and Telegram unread counts.</p>
 <p align="center"><strong>Windows 11 x64</strong> · C# / WPF · <a href="README.ru.md">По-русски</a></p>
 
 <p align="center">
@@ -12,8 +12,8 @@ Year progress, Spotify playback and Telegram unread counts.</p>
 </p>
 
 <p align="center">
-  <img src="docs/preview-en.png" width="330" alt="EdgeTime clock with a year dial, playback progress and a red Telegram count"><br>
-  <sub>Sample contacts and track. Available in English and Russian.</sub>
+  <img src="docs/preview-en.png" width="330" alt="EdgeTime clock with a year dial, Spotify progress, a Discord timer, participants and a Telegram count"><br>
+  <sub>Fictional contacts, participants and track. Available in English and Russian.</sub>
 </p>
 
 EdgeTime sits above your windows and fades away when the pointer approaches. Clicks pass through it. It starts on a secondary display when available.
@@ -22,7 +22,9 @@ EdgeTime sits above your windows and fades away when the pointer approaches. Cli
 
 1. [Download EdgeTime.exe](https://github.com/s1r0vv/EdgeTime/releases/latest/download/EdgeTime.exe) to a folder where you plan to keep it. No installation is required.
 2. Run the file. The published build is unsigned.
-3. Right-click the clock icon in the system tray to choose a monitor, configure Telegram and Spotify, or enable start at sign-in.
+3. Right-click the clock icon in the system tray to choose a monitor, configure Discord, Telegram and Spotify, or enable start at sign-in.
+
+**Updating from 1.3** — Exit EdgeTime from the tray, replace the executable in the same folder and launch it again. Your settings and startup shortcut stay in place. Discord and participant names are enabled by default.
 
 ## Language
 
@@ -39,6 +41,16 @@ On Windows 11 x64, open PowerShell in the project folder and run
 
 The build uses the .NET Framework compiler, WPF and Windows metadata installed on the machine. It downloads no packages. The resulting executable is unsigned.
 
+Run `.\Build.ps1 -Test` to check the parsers, clock, calendar and privacy modes with synthetic data. This does not open your desktop apps.
+
+## Discord
+
+Join a voice channel in Discord Desktop. EdgeTime shows the elapsed time and up to five other participants. For just the timer, uncheck **Show participants** in the tray. **Check Discord** shows the connection status without listing names.
+
+- The timer advances once per second from the moment EdgeTime detects a connection. Restarting EdgeTime or switching detected channels resets it. Time before detection is unknown.
+- Leave the active channel or call view open and minimize with **−**. Discord may delay changes while minimized or stop exposing data in the tray. EdgeTime hides the timer after eight seconds without connection data.
+- Names depend on the visible list and may be incomplete. Nicknames and duplicate names can cause mistakes. Direct calls are experimental.
+
 ## Telegram
 
 Keep the regular chat list open in Telegram Desktop and minimize the window with **−**. The widget checks every three seconds and shows up to five unread personal chats. When Telegram is in the foreground, the widget hides this section.
@@ -53,7 +65,9 @@ EdgeTime reads playback information through Windows media sessions. Artwork and 
 
 ## Privacy
 
-Both integrations are enabled by default. EdgeTime uses the desktop apps already on the PC. It does not sign in to either account. The source contains no direct network requests or analytics.
+All three integrations are enabled by default and can be turned off separately in the tray. EdgeTime uses local Windows interfaces. It has no account login, direct network requests or analytics. Track titles and contact names may be visible during screen sharing.
+
+Discord connection details and optional participant names come from Windows UI Automation. Timer-only mode skips participant names and the call link label. Without a channel ID, a channel switch may go undetected in that mode. EdgeTime does not record audio, monitor hotkeys or save call history.
 
 | Telegram mode | What EdgeTime reads |
 | --- | --- |
@@ -65,4 +79,4 @@ Windows UI Automation may include a message preview in a chat row. EdgeTime proc
 
 Preferences are stored in `%APPDATA%\EdgeTime\preferences.txt`. Enabling start at sign-in creates a shortcut in the current user's Startup folder. Disable it before moving or removing the executable.
 
-[Telegram reader](ChatRows.cs) · [Spotify reader](Music.cs) · [Local storage](Settings.cs)
+[Discord reader](DiscordReader.cs) · [Telegram reader](ChatRows.cs) · [Spotify reader](Music.cs) · [Local storage](Settings.cs)
