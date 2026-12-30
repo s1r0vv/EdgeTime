@@ -14,7 +14,7 @@ using Forms = System.Windows.Forms;
 using Screen = System.Windows.Forms.Screen;
 [assembly:System.Reflection.AssemblyTitle("EdgeTime")]
 [assembly:System.Reflection.AssemblyDescription("EdgeTime desktop widget")]
-[assembly:System.Reflection.AssemblyVersion("1.4.3.0")]
+[assembly:System.Reflection.AssemblyVersion("1.5.0.0")]
 namespace EdgeTime {
 static class Program {
     [STAThread] static int Main(string[] args) {
@@ -40,6 +40,9 @@ sealed class Panel:Window {
     [StructLayout(LayoutKind.Sequential)] internal struct Box {public int Left,Top,Right,Bottom;}
     internal IntPtr handle;
     internal readonly Face face=new Face();
+    readonly FoldButton fold=new FoldButton();
+    Window arrow;
+    IntPtr arrowHandle;
     internal readonly Settings config;
     readonly Music music=new Music();
     readonly Chats chats=new Chats();
@@ -59,7 +62,8 @@ sealed class Panel:Window {
         config=settings;
         Ui.Select(config.English);
         Title="EdgeTime";
-        Width=Face.W; Height=face.H;
+        face.Compact=config.ClockOnly;
+        Width=face.PanelWidth; Height=face.H;
         WindowStyle=WindowStyle.None;
         AllowsTransparency=true; Topmost=true; ShowActivated=false;
         ShowInTaskbar=false; ResizeMode=ResizeMode.NoResize; Focusable=false;
@@ -74,6 +78,7 @@ sealed class Panel:Window {
             Position();
         };
         Loaded+=delegate{
+            CreateArrow();
             Position();
             SetupTray();
             cursor.Interval=TimeSpan.FromMilliseconds(33);
@@ -81,7 +86,7 @@ sealed class Panel:Window {
                 Hover();
                 // Sample the stopwatch on the existing UI pulse, independently
                 // of the two-second Discord scan and its variable latency.
-                if(face.Call!=null && face.AdvanceVoiceClock(uptime.Elapsed))face.InvalidateVisual();
+                if(!face.Compact && face.Call!=null && face.AdvanceVoiceClock(uptime.Elapsed))face.InvalidateVisual();
             }; cursor.Start();
             second.Interval=TimeSpan.FromSeconds(1);
             second.Tick+=delegate{Refresh();}; second.Start(); Refresh();
@@ -92,6 +97,42 @@ sealed class Panel:Window {
             if(menu!=null)menu.Dispose();
             if(graphic!=null)graphic.Dispose();
         };
+    }
+    // Keep the entire main surface click-through. Only the small owned window
+    // receives mouse input. WM_MOUSEACTIVATE returns MA_NOACTIVATE.
+    static IntPtr ArrowMessage(IntPtr hwnd,int message,IntPtr wParam,IntPtr lParam,ref bool handled){
+        if(message==0x0021){handled=true;return new IntPtr(3);}
+        return IntPtr.Zero;
+    }
+    void CreateArrow(){
+        fold.Update(face.Compact);
+        fold.Click+=delegate{ToggleCompact();};
+        arrow=new Window{
+            Title="EdgeTime",Owner=this,Width=FoldButton.Size,Height=FoldButton.Size,
+            WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
+            AllowsTransparency=true,Background=Brushes.Transparent,Content=fold,
+            ShowInTaskbar=false,ShowActivated=false,Focusable=false,Topmost=true,
+            WindowStartupLocation=WindowStartupLocation.Manual,Left=-32000,Top=-32000
+        };
+        arrow.SourceInitialized+=delegate{
+            arrowHandle=new WindowInteropHelper(arrow).Handle;
+            SetWindowLong(arrowHandle,-20,(GetWindowLong(arrowHandle,-20)|0x08000080)&~0x40020);
+            HwndSource.FromHwnd(arrowHandle).AddHook(ArrowMessage);
+        };
+        arrow.Show();
+    }
+    internal void ToggleCompact(){
+        config.ClockOnly=!config.ClockOnly;
+        face.Compact=config.ClockOnly;
+        face.Now=DateTime.Now;
+        face.VoiceTime=uptime.Elapsed;
+        fold.Update(face.Compact);
+        Width=face.PanelWidth;
+        Paint();
+        Position();
+        leftAt=null;
+        Fade(false);
+        config.Save();
     }
     internal Screen Selected {
         get {
@@ -106,9 +147,17 @@ sealed class Panel:Window {
         var dpi=VisualTreeHelper.GetDpi(this);
         int x=area.Right-(int)Math.Round((Width+18)*dpi.DpiScaleX);
         int y=area.Top+(int)Math.Round(18*dpi.DpiScaleY);
+        MoveOverlay(handle,x,y);
+        if(arrowHandle!=IntPtr.Zero){
+            int margin=18+FoldButton.Inset-FoldButton.Size/2;
+            MoveOverlay(arrowHandle,area.Right-(int)Math.Round((margin+FoldButton.Size)*dpi.DpiScaleX),
+                area.Top+(int)Math.Round(margin*dpi.DpiScaleY));
+        }
+    }
+    static void MoveOverlay(IntPtr hwnd,int x,int y){
         Box b;
-        if(GetWindowRect(handle,out b) && b.Left==x && b.Top==y)return;
-        SetWindowPos(handle,new IntPtr(-1),x,y,0,0,0x0011);
+        if(GetWindowRect(hwnd,out b) && b.Left==x && b.Top==y)return;
+        SetWindowPos(hwnd,new IntPtr(-1),x,y,0,0,0x0011);
     }
     internal void Fade(bool hide) {
         if(away==hide)return;
@@ -116,12 +165,37 @@ sealed class Panel:Window {
         var motion=new DoubleAnimation(face.Opacity,hide?0:1,TimeSpan.FromMilliseconds(hide?320:220));
         motion.EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut};
         face.BeginAnimation(UIElement.OpacityProperty,motion,HandoffBehavior.SnapshotAndReplace);
+        if(arrow==null)return;
+        // Give the pointer time to reach the arrow across the fading panel.
+        // Once hidden, remove its hit target as well.
+        var fade=new DoubleAnimation(fold.Opacity,hide?0:1,TimeSpan.FromMilliseconds(160));
+        if(hide){
+            fade.BeginTime=TimeSpan.FromMilliseconds(500);
+            fade.Completed+=delegate{if(away && !closing)arrow.Hide();};
+        }else if(!arrow.IsVisible){
+            arrow.Show();
+            Position();
+        }
+        fold.BeginAnimation(UIElement.OpacityProperty,fade,HandoffBehavior.SnapshotAndReplace);
+    }
+    internal static bool NearArrow(double fromRight,double fromTop){
+        double x=fromRight-FoldButton.Inset,y=fromTop-FoldButton.Inset;
+        return x*x+y*y<=22*22;
     }
     void Hover() {
         System.Drawing.Point p; Box b;
         if(!GetCursorPos(out p)||!GetWindowRect(handle,out b))return;
-        int pad=(int)Math.Ceiling((away?26:10)*VisualTreeHelper.GetDpi(this).DpiScaleX);
-        bool near=p.X>=b.Left-pad && p.X<b.Right+pad+20 && p.Y>=b.Top-pad-20 && p.Y<b.Bottom+pad;
+        var dpi=VisualTreeHelper.GetDpi(this);
+        UpdateHover((b.Right-p.X)/dpi.DpiScaleX,(p.Y-b.Top)/dpi.DpiScaleY);
+    }
+    internal void UpdateHover(double fromRight,double fromTop){
+        // Keep a route to the button along the outer edges of the screen.
+        bool outside=fromRight<=-4 || fromTop<=-4;
+        if(arrow.IsVisible && (fold.IsMouseOver || fold.IsMouseCaptured || NearArrow(fromRight,fromTop))){
+            leftAt=null;Fade(false);return;
+        }
+        int pad=away?26:10;
+        bool near=!outside && fromRight<=face.PanelWidth+pad && fromTop<face.H+pad;
         if(near){leftAt=null;Fade(true);}
         else if(away) {
             if(!leftAt.HasValue)leftAt=DateTime.UtcNow;
@@ -206,6 +280,7 @@ sealed class Panel:Window {
             if(config.English==english)return;
             config.English=english;
             Ui.Select(english);
+            fold.Update(face.Compact);
             face.Now=DateTime.Now;
             Paint();
             config.Save();
@@ -214,6 +289,7 @@ sealed class Panel:Window {
         var englishItem=new Forms.ToolStripMenuItem("English",null,delegate{changeLanguage(true);});
         language.DropDownItems.AddRange(new Forms.ToolStripItem[]{russian,englishItem});
         menu.Items.Add(language);
+        var clockOnly=Item("",ToggleCompact);
         var monitors=new Forms.ToolStripMenuItem();
         menu.Items.Add(monitors);
         var autostart=Item("",delegate{
@@ -270,6 +346,8 @@ sealed class Panel:Window {
         menu.Opening+=delegate {
             russian.Checked=!config.English;
             englishItem.Checked=config.English;
+            clockOnly.Text=Ui.Text("Только время","Clock only");
+            clockOnly.Checked=config.ClockOnly;
             monitors.Text=Ui.Text("Монитор","Monitor");
             autostart.Text=Ui.Text("Запускать при входе в Windows","Start at sign-in");
             view.Text=Ui.Text("Вид счётчика Telegram","Telegram counter");
@@ -309,7 +387,7 @@ sealed class Panel:Window {
             }
         };
         graphic=System.Drawing.Icon.ExtractAssociatedIcon(Settings.Exe)??System.Drawing.SystemIcons.Application;
-        icon=new Forms.NotifyIcon {Icon=graphic,Text="EdgeTime 1.4.3",ContextMenuStrip=menu,Visible=true};
+        icon=new Forms.NotifyIcon {Icon=graphic,Text="EdgeTime 1.5",ContextMenuStrip=menu,Visible=true};
     }
 }
 }

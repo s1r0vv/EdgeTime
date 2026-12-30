@@ -16,7 +16,7 @@ Year progress, Spotify playback, Discord call duration and Telegram unread count
   <sub>Fictional contacts, participants and track. Available in English and Russian.</sub>
 </p>
 
-EdgeTime sits above your windows and fades away when the pointer approaches. Clicks pass through it. It starts on a secondary display when available.
+EdgeTime sits above your windows and fades away when the pointer approaches. Clicks pass through the widget except for the arrow. It starts on a secondary display when available.
 
 ## Get started
 
@@ -24,7 +24,15 @@ EdgeTime sits above your windows and fades away when the pointer approaches. Cli
 2. Run the file. The published build is unsigned.
 3. Right-click the clock icon in the system tray to choose a monitor, configure Discord, Telegram and Spotify, or enable start at sign-in.
 
-**Updating from 1.3** — Exit EdgeTime from the tray, replace the executable in the same folder and launch it again. Your settings and startup shortcut stay in place. Discord and participant names are enabled by default.
+**Updating EdgeTime** — Exit EdgeTime from the tray, replace the executable in the same folder and launch it again. Your settings and startup shortcut stay in place. Discord and participant names are enabled by default.
+
+## Clock only
+
+<p align="center"><img src="docs/compact.png" width="144" alt="Compact clock with an expand arrow"></p>
+
+Click the up arrow in the top-right corner to leave just the time. Click the down arrow to bring everything back. You can also toggle **Clock only** from the tray. EdgeTime remembers your choice after a restart.
+
+The clock fades when you point at it. The arrow stays visible a little longer so you can reach it. If the widget has already faded out, move the pointer away and approach from above or from the right. Enabled integrations keep updating in the background.
 
 ## Language
 

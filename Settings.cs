@@ -7,6 +7,7 @@ sealed class Settings {
     public string Screen="";
     public bool UseMusic=true, UseChats=true, UseDiscord=true, TotalOnly, HideNames;
     public bool DiscordNames=true;
+    public bool ClockOnly;
     public bool English=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName!="ru";
     readonly string dir, path;
     public static readonly string Exe=Assembly.GetExecutingAssembly().Location;
@@ -27,6 +28,7 @@ sealed class Settings {
                 if(l=="chats=off") UseChats=false;
                 if(l=="discord=off") UseDiscord=false;
                 if(l=="discordNames=off") DiscordNames=false;
+                if(l=="clockOnly=on") ClockOnly=true;
                 if(l=="telegram=total") TotalOnly=true;
                 if(l=="telegram=compact") HideNames=true;
             }
@@ -38,6 +40,7 @@ sealed class Settings {
             File.WriteAllLines(path,new[]{English?"language=en":"language=ru","screen="+Screen,UseMusic?"music=on":"music=off",
                 UseChats?"chats=on":"chats=off",UseDiscord?"discord=on":"discord=off",
                 DiscordNames?"discordNames=on":"discordNames=off",
+                ClockOnly?"clockOnly=on":"clockOnly=off",
                 TotalOnly?"telegram=total":HideNames?"telegram=compact":"telegram=personal"});
         }catch(Exception e){MessageBox.Show(Ui.Text("Не удалось сохранить настройки.","Could not save settings.")+"\n"+e.Message,"EdgeTime");}
     }

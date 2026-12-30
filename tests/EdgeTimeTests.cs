@@ -87,11 +87,26 @@ internal static class EdgeTimeTests {
         Check(dm.Rows==0 && dm.Key=="" && dm.LocalAlias=="","Timer-only data minimization");
     }
 
+    static void CompactMode(){
+        var face=new Face{Now=new DateTime(2026,1,1,12,34,0),Song=new Song(),Call=new VoiceCall()};
+        face.People.Add(new Contact("Demo",1));
+        int original=face.H;
+        face.Compact=true;
+        Check(face.PanelWidth==144 && face.H==48,"Clock-only bounds");
+        face.Call.Others.Add("Guest");
+        Check(face.H==48,"Background update must not expand the clock");
+        Check(Panel.NearArrow(24,24) && Panel.NearArrow(34,34),"Arrow approach");
+        Check(!Panel.NearArrow(70,24),"Time area fades normally");
+        face.Compact=false;
+        Check(face.PanelWidth==330 && face.H==original+26,"Restore current data");
+    }
+
     [STAThread] static int Main() {
         try {
             Telegram();
             MusicAndDate();
             Discord();
+            CompactMode();
             Console.WriteLine("Passed {0} checks.",checks);
             return 0;
         }catch(Exception e){

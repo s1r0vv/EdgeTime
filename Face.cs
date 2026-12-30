@@ -4,8 +4,38 @@ using System.Windows.Media;
 using System.Globalization;
 using System.Collections.Generic;
 namespace EdgeTime {
+// Draw a small circular button without a system theme border or focus rectangle.
+sealed class FoldButton:System.Windows.Controls.Button {
+    internal const int Size=30, Inset=24;
+    internal bool Compact;
+    static readonly Geometry up=Geometry.Parse("M9.5 17.5 L15 12 L20.5 17.5");
+    static readonly Geometry down=Geometry.Parse("M9.5 12.5 L15 18 L20.5 12.5");
+    internal FoldButton(){
+        Width=Height=Size;
+        Focusable=false;
+        OverridesDefaultStyle=true;
+        Cursor=System.Windows.Input.Cursors.Hand;
+        MouseEnter+=delegate{InvalidateVisual();};
+        MouseLeave+=delegate{InvalidateVisual();};
+    }
+    internal void Update(bool compact){
+        Compact=compact;
+        System.Windows.Automation.AutomationProperties.SetName(this,compact?
+            Ui.Text("Развернуть виджет","Expand widget"):Ui.Text("Оставить только время","Show clock only"));
+        InvalidateVisual();
+    }
+    protected override void OnRender(DrawingContext dc){
+        var fill=IsMouseOver?Brushes.DimGray:new SolidColorBrush(Color.FromRgb(42,42,42));
+        dc.DrawEllipse(fill,null,new Point(15,15),15,15);
+        var pen=new Pen(IsMouseOver?Brushes.White:Brushes.Gainsboro,1.8){
+            StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
+        dc.DrawGeometry(null,pen,Compact?down:up);
+    }
+}
 sealed class Face:FrameworkElement {
     public const int W=330;
+    public bool Compact;
+    public int PanelWidth {get{return Compact?144:W;}}
     public DateTime Now=DateTime.Now;
     public List<Contact> People=new List<Contact>();
     public Song Song;
@@ -19,7 +49,7 @@ sealed class Face:FrameworkElement {
         VoiceTime=now;
         return true;
     }
-    public int H { get{return 136+(Song==null?0:86)+(Call==null?0:52+Call.Rows*26)+(People.Count==0?0:27+People.Count*26);} }
+    public int H { get{return Compact?48:136+(Song==null?0:86)+(Call==null?0:52+Call.Rows*26)+(People.Count==0?0:27+People.Count*26);} }
     static readonly Typeface main=new Typeface("Bahnschrift, Segoe UI");
     static readonly Typeface clock=new Typeface("Century Gothic, Segoe UI Light");
     static readonly Geometry plane=Geometry.Parse("M2 10.1 21 2.8c1.4-.5 2 .3 1.7 1.7l-3.1 16.1c-.2 1.3-1.1 1.5-2.1.8l-7-5.3c-.9-.7-.5-1.3.2-2L18 7.3c.4-.5 0-.8-.5-.5L7.4 13.2c-.8.5-1.4.6-2.5.2L2 12.5c-1.8-.6-1.8-1.7 0-2.4Z");
@@ -51,6 +81,7 @@ sealed class Face:FrameworkElement {
         dc.DrawEllipse(white,null,new Point(89,47),3,3);
         dc.DrawEllipse(white,null,new Point(89,68),3,3);
         Label(dc,Ui.Date(Now),20,100,14,gray,182,TextAlignment.Left,false,true);
+        dc.PushTransform(new TranslateTransform(-13,0));
         int active=(int)Math.Round(Fraction(Now)*60);
         for(int i=0;i<60;i++) {
             double angle=Math.PI*i/30,dx=Math.Sin(angle),dy=-Math.Cos(angle);
@@ -61,6 +92,7 @@ sealed class Face:FrameworkElement {
         string days=Days(Remaining(Now));
         Label(dc,days,219,62,days.Length>=8?16:17,white,78,TextAlignment.Center,false,true);
         Label(dc,Ui.Text("до конца года","left this year"),219,80,10.8,gray,78,TextAlignment.Center,false,true);
+        dc.Pop();
     }
     void Player(DrawingContext dc,int y) {
         var s=Song;
@@ -100,6 +132,11 @@ sealed class Face:FrameworkElement {
             Label(dc,Call.Others[i],88,y+52+26*i,14,gray,222);
     }
     protected override void OnRender(DrawingContext dc) {
+        if(Compact){
+            dc.DrawRoundedRectangle(bg,null,new Rect(0,0,PanelWidth,H),24,24);
+            Label(dc,Now.ToString("HH:mm",CultureInfo.InvariantCulture),16,23,32,white,84,TextAlignment.Left,true,true);
+            return;
+        }
         dc.DrawRoundedRectangle(bg,null,new Rect(0,0,W,H),26,26);
         Header(dc);
         int y=136;
